@@ -21,7 +21,7 @@ window.KLUB = {
 window.SEZONA = {
   soutez: 'Okresní přebor mužů',
   rocnik: '2026/27',
-  aktualizovano: '2026-12-07',
+  aktualizovano: '2026-12-09',
 
   zapasy: [
     // podzim 2026
@@ -134,7 +134,7 @@ window.MLADEZ = [
     nazev: 'Starší žáci',
     soutez: '5. liga starších žáků, skupina A',
     req: '08b058ec-38d8-476a-b43f-f2a1ad9318fe',
-    aktualizovano: '2026-11-24',
+    aktualizovano: '2026-12-09',
     poradi: [
       { tym: 'SK Červenka',         z: 9,  skore: '80:5',    b: 27, nas: true },
       { tym: 'Sokol Troubelice',    z: 8,  skore: '31:9',    b: 21 },
@@ -155,14 +155,14 @@ window.MLADEZ = [
       { datum: '2026-10-17T12:00', doma: true,  souper: 'FC Kolos Jiříkov',  skore: '5:0' },
       { datum: '2026-10-25T09:30', doma: false, souper: 'Sokol Újezd (u Un.)', misto: 'Újezd', skore: '14:0' },
       { datum: '2027-04-03T13:00', doma: true,  souper: 'Sokol Pňovice' },
-      { datum: '2027-04-04T13:00', doma: false, souper: 'SK Šumvald',        misto: 'Šumvald' },
       { datum: '2027-04-17T13:30', doma: true,  souper: 'Sokol Troubelice' },
       { datum: '2027-04-25T12:00', doma: false, souper: '1.FC Olešnice',     misto: 'Olešnice' },
       { datum: '2027-05-01T14:00', doma: true,  souper: 'FC Kolos Jiříkov' },
       { datum: '2027-05-09T09:30', doma: false, souper: 'Sokol Újezd (u Un.)', misto: 'Újezd' },
       { datum: '2027-05-15T14:00', doma: true,  souper: 'SK Šumvald' },
       { datum: '2027-05-23T10:00', doma: false, souper: 'Sokol Pňovice',     misto: 'Pňovice' },
-      { datum: '2027-06-06T14:30', doma: false, souper: 'Sokol Troubelice',  misto: 'Troubelice' }
+      { datum: '2027-06-06T14:30', doma: false, souper: 'Sokol Troubelice',  misto: 'Troubelice' },
+      { datum: '2027-06-13T13:00', doma: false, souper: 'SK Šumvald',        misto: 'Šumvald' }
     ]
   },
   {
@@ -170,7 +170,7 @@ window.MLADEZ = [
     nazev: 'Mladší žáci',
     soutez: '5. liga mladších žáků, skupina A',
     req: '20a346db-751d-4aee-81e5-a96b0cc7fcb4',
-    aktualizovano: '2026-11-24',
+    aktualizovano: '2026-12-09',
     poradi: [
       { tym: 'Sokol Bohuňovice',     z: 11, skore: '80:15',   b: 29 },
       { tym: 'SK Šumvald',           z: 11, skore: '68:15',   b: 27 },
@@ -206,7 +206,7 @@ window.MLADEZ = [
     req: 'd1edf19d-68c7-4614-a19b-dd1d3c03c9e8',
     turnaje: true,
     bezTabulky: true,
-    aktualizovano: '2026-11-24',
+    aktualizovano: '2026-12-09',
     poradi: [],
     rozpis: [
       { datum: '2026-09-05T09:00', doma: false, souper: 'Tatran Litovel',     skore: '2:3' },
@@ -241,7 +241,7 @@ window.MLADEZ = [
     req: 'afbe0dcc-c5f8-4838-ade6-52e639eb14fe',
     turnaje: true,
     bezTabulky: true,
-    aktualizovano: '2026-11-24',
+    aktualizovano: '2026-12-09',
     poradi: [],
     rozpis: [
       { datum: '2026-09-05T09:30', doma: false, souper: 'SK Chválkovice',    skore: '6:4' },
