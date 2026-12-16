@@ -18,34 +18,78 @@ const nazevTymu = s => bezTagu(s).replace(/[▲-▿]/g, '').trim();
 const jsText = s => `'${String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const bunky = radek => [...radek.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(m => m[1]);
 
-/* ---------- zápasy po kolech ---------- */
+/* ---------- stažení zápasů ---------- */
+// Stránka soutěže má záložky Program a Výsledky, výsledky jsou po 50 na stránku a přepínají se odesláním formuláře.
+// nacti(url, telo, cookie) vrátí { html, cookie }. Výsledek je HTML všech stránek za sebou.
+async function stahniZapasy(url, nacti) {
+  const program = await nacti(url);
+  const stranky = [program.html];
+  const odesli = (html, cil) => {
+    const telo = new URLSearchParams();
+    for (const [pole] of html.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) {
+      const nazev = pole.match(/name="([^"]*)"/), hodnota = pole.match(/value="([^"]*)"/);
+      if (nazev) telo.set(nazev[1], hodnota ? hodnota[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&') : '');
+    }
+    telo.set('__EVENTTARGET', cil);
+    telo.set('__EVENTARGUMENT', '');
+    return nacti(url, telo, program.cookie);
+  };
+  // šipka na další stránku, na poslední stránce odkaz nemá
+  const dalsi = html => (html.match(/__doPostBack\(&#39;([^&]*)&#39;,&#39;&#39;\)">\s*<i class="far fa-angle-right">/) || [])[1];
+
+  const projdi = async html => {
+    for (let cil = dalsi(html), n = 0; cil && n < 30; cil = dalsi(html), n++) {
+      html = (await odesli(html, cil)).html;
+      stranky.push(html);
+    }
+  };
+  await projdi(program.html);
+  const vysledky = (await odesli(program.html, 'ctl00$MainContent$btnVysledky')).html;
+  stranky.push(vysledky);
+  await projdi(vysledky);
+  return stranky.join('\n');
+}
+
+/* ---------- zápasy ---------- */
+const bunka = (radek, trida) => (radek.match(new RegExp(`<td class="${trida}">([\\s\\S]*?)</td>`)) || [, ''])[1];
+
 function parsujZapasy(html) {
-  const zapasy = [];
-  for (const [, radek] of html.matchAll(/<tr class="type_[^"]*">([\s\S]*?)<\/tr>/g)) {
-    const b = bunky(radek);
-    if (b.length < 5) continue;
-    const domaci = nazevTymu(b[1]), hoste = nazevTymu(b[2]);
+  const zapasy = [], videno = new Set();
+  for (const [, trida, radek] of html.matchAll(/<tr class='(utkani-radek[^']*)'>([\s\S]*?)<\/tr>/g)) {
+    const termin = bunka(radek, 'col-datum'), vysledek = bunka(radek, 'col-vysledek');
+    const cislo = (termin.match(/cislo-utkani">([^<]*)/) || [])[1];
+    if (!cislo) throw new Error('u zápasu chybí číslo utkání (změnil se vzhled is.fotbal.cz?)');
+    if (videno.has(cislo)) continue;
+    videno.add(cislo);
+
+    const [domaci, hoste] = [...bunka(radek, 'col-tymy').matchAll(/class="tym-nazev">([^<]*)</g)].map(m => nazevTymu(m[1]));
     if (domaci !== NAS && hoste !== NAS) continue;
-    const termin = bezTagu(b[0]).match(/(\d\d)\.(\d\d)\.(\d{4})\s+(\d\d):(\d\d)/);
-    if (!termin) throw new Error(`u zápasu ${domaci} - ${hoste} chybí termín`);
+    if (/zruseno/.test(trida) || /class="bez-terminu/.test(termin)) continue;    // zrušený nebo bez termínu nemá co ukázat
+    const kdy = bezTagu(termin).match(/(\d\d)\.(\d\d)\.(\d{4})\s+(\d\d):(\d\d)/);
+    if (!kdy) throw new Error(`u zápasu ${domaci} - ${hoste} chybí termín`);
 
     const doma = domaci === NAS;
-    const z = { datum: `${termin[3]}-${termin[2]}-${termin[1]}T${termin[4]}:${termin[5]}`, doma, souper: doma ? hoste : domaci };
+    const z = { datum: `${kdy[3]}-${kdy[2]}-${kdy[1]}T${kdy[4]}:${kdy[5]}`, doma, souper: doma ? hoste : domaci };
     if (!doma) {
-      const misto = bezTagu(b[4]).replace(/\s*[,-]\s*tráva$/i, '').replace(/^tráva$/i, '');
+      const misto = bezTagu(bunka(radek, 'col-hriste').replace(/<span class="poznamka[\s\S]*$/, '')).replace(/\s*[,-]\s*tráva$/i, '').replace(/^tráva$/i, '');
       if (misto) z.misto = misto;
     }
-    const skore = b[3].match(/^\s*(\d+)\s*:\s*(\d+)/);    // neodehraný zápas má -- : --
+    const skore = vysledek.match(/class="skore">\s*(\d+)\s*:\s*(\d+)/);    // neodehraný zápas má – : –
     if (skore) {
       const [my, oni] = doma ? [skore[1], skore[2]] : [skore[2], skore[1]];
       z.skore = `${my}:${oni}`;
-      const pk = b[3].match(/penalta-ano[^>]*>\s*\(PK:(\d+):(\d+)\)/);
+      const pk = vysledek.match(/class="penalty[^>]*>[^<]*?(\d+)\s*:\s*(\d+)/);
       if (pk) z.pen = Number(doma ? pk[1] : pk[2]) > Number(doma ? pk[2] : pk[1]) ? 'V' : 'P';
     }
-    zapasy.push(z);
+    zapasy.push({ cislo, z });
   }
+  // pojistka: záložky píšou počet zápasů celé soutěže, musí jich být načteno stejně
+  const pocty = ['Program', 'Výsledky'].map(z => Number((html.match(new RegExp(`>${z} \\((\\d+)\\)<`)) || [])[1]));
+  if (pocty.some(Number.isNaN)) throw new Error('nenašel jsem záložky Program a Výsledky (změnil se vzhled is.fotbal.cz?)');
+  if (videno.size !== pocty[0] + pocty[1]) throw new Error(`načetl jsem ${videno.size} zápasů soutěže místo ${pocty[0] + pocty[1]}`);
   if (zapasy.length < MIN_ZAPASU) throw new Error(`na stránce je jen ${zapasy.length} zápasů Červenky (změnil se vzhled is.fotbal.cz?)`);
-  return zapasy.sort((a, b) => a.datum.localeCompare(b.datum));
+  // zápasy ve stejný čas (turnaje přípravky) podle čísla utkání, aby se jejich pořadí neměnilo
+  return zapasy.sort((a, b) => a.z.datum.localeCompare(b.z.datum) || a.cislo.localeCompare(b.cislo)).map(p => p.z);
 }
 
 /* ---------- tabulka ---------- */
@@ -106,7 +150,7 @@ const nactiMladez = dataJs => {
 function strankyMladeze(dataJs) {
   const adresy = {};
   for (const k of nactiMladez(dataJs)) {
-    adresy[`${k.id}-zapasy`] = `https://is.fotbal.cz/public/souteze/detail-souteze.aspx?req=${k.req}&sport=fotbal`;
+    adresy[`${k.id}-zapasy`] = `https://is.fotbal.cz/public/souteze/souteze-detail/?req=${k.req}&sport=fotbal`;
     if (!k.bezTabulky) adresy[`${k.id}-tabulka`] = `https://is.fotbal.cz/public/souteze/tabulky-souteze.aspx?req=${k.req}&sport=fotbal`;
   }
   return adresy;
@@ -141,4 +185,4 @@ function aktualizujMladez(dataJs, stranky, dnes) {
   return { data, zpravy, chyby };
 }
 
-export { aktualizujMladez, strankyMladeze, parsujZapasy, parsujTabulku };
+export { aktualizujMladez, strankyMladeze, stahniZapasy, parsujZapasy, parsujTabulku };

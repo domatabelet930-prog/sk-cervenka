@@ -17,7 +17,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { aktualizujData } from './fotbalunas.mjs';
-import { aktualizujMladez, strankyMladeze } from './isfotbal.mjs';
+import { aktualizujMladez, strankyMladeze, stahniZapasy } from './isfotbal.mjs';
 
 const STRANKY = {
   tabulka: 'https://fotbalunas.cz/tabulky/soutez/249',
@@ -32,32 +32,36 @@ const slozka = argument('--slozka');
 const bezMladeze = process.argv.includes('--bez-mladeze');   // GitHub: is.fotbal.cz ho nepustí
 const pockej = ms => new Promise(r => setTimeout(r, ms));
 
+// jedna stránka; s tělem odešle formulář (záložky a stránkování na is.fotbal.cz)
+async function nacti(url, telo, cookie) {
+  const res = await fetch(url, {
+    method: telo ? 'POST' : 'GET',
+    body: telo,
+    headers: { 'User-Agent': 'SK-Cervenka-web/1.0 (tydenni aktualizace tabulky a vysledku)', ...(cookie ? { Cookie: cookie } : {}) },
+    signal: AbortSignal.timeout(30000)
+  });
+  if (!res.ok) throw new Error(`${new URL(url).hostname} vrátil ${res.status}`);
+  const html = await res.text();
+  if (/WEDOS\.protection|Security verification/i.test(html)) {
+    throw new Error(`${new URL(url).hostname} místo stránky ukázal bezpečnostní kontrolu (zablokoval automatické stažení)`);
+  }
+  await pockej(2000);   // ohleduplně, jedna stránka za druhou
+  return { html, cookie: res.headers.getSetCookie().map(c => c.split(';')[0]).join('; ') };
+}
+
 async function stahni(nazev, url) {
   try {
     if (slozka !== null) return await readFile(path.resolve(slozka, `${nazev}.html`), 'utf8');
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'SK-Cervenka-web/1.0 (tydenni aktualizace tabulky a vysledku)' },
-      signal: AbortSignal.timeout(30000)
-    });
-    if (!res.ok) throw new Error(`${new URL(url).hostname} vrátil ${res.status}`);
-    const html = await res.text();
-    if (/WEDOS\.protection|Security verification/i.test(html)) {
-      throw new Error(`${new URL(url).hostname} místo stránky ukázal bezpečnostní kontrolu (zablokoval automatické stažení)`);
-    }
-    return html;
+    return nazev.endsWith('-zapasy') ? await stahniZapasy(url, nacti) : (await nacti(url)).html;
   } catch (e) {
     console.error(`${nazev}: ${e.message}`);
     return null;
   }
 }
 
-// ohleduplně, jedna stránka za druhou
 async function stahniVse(adresy) {
   const stranky = {};
-  for (const [nazev, url] of Object.entries(adresy)) {
-    stranky[nazev] = await stahni(nazev, url);
-    if (slozka === null) await pockej(2000);
-  }
+  for (const [nazev, url] of Object.entries(adresy)) stranky[nazev] = await stahni(nazev, url);
   return stranky;
 }
 
