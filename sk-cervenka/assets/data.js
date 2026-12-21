@@ -21,7 +21,7 @@ window.KLUB = {
 window.SEZONA = {
   soutez: 'Okresní přebor mužů',
   rocnik: '2026/27',
-  aktualizovano: '2026-12-16',
+  aktualizovano: '2026-12-21',
 
   zapasy: [
     // podzim 2026
